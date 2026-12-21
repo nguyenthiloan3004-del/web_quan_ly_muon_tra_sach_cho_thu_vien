@@ -1,1 +1,2 @@
-# web_quan_ly_muon_tra_sach_cho_thu_vien
+# Hệ thống Quản lý Mượn – Trả Sách cho Thư viện
+Bài tập lớn môn Công nghệ Phần mềm.
