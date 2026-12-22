@@ -1,6 +1,3 @@
--- database/seed.sql (SQL Server / T-SQL)
--- Chạy sau database/schema.sql
-
 SET NOCOUNT ON;
 BEGIN TRY
     BEGIN TRANSACTION;
