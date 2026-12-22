@@ -89,13 +89,13 @@ return {
     { isbn: "978-604-6", moTa: "Tiểu thuyết trào phúng phản ánh xã hội thành thị Việt Nam đầu thế kỷ XX.", ten: "Số Đỏ", tacGia: "Vũ Trọng Phụng", theLoai: "Văn học", soLuong: 2, conLai: 1 }
   ],
   docGia: [
-    { ma: "DG001", ten: "Trần Thị Bình", sdt: "0638658472", email: "docgia01@example.com", hanThe: ngayCach(200), khoa: false },
-    { ma: "DG002", ten: "Lê Văn Cường", sdt: "0638627664", email: "docgia02@example.com", hanThe: ngayCach(150), khoa: false },
-    { ma: "DG003", ten: "Nguyễn Phương Thảo", sdt: "0853862863", email: "docgia03@example.com", hanThe: ngayCach(90), khoa: false },
-    { ma: "DG004", ten: "Nguyễn Văn An", sdt: "0386489738", email: "docgia04@example.com", hanThe: ngayCach(120), khoa: true },
-    { ma: "DG005", ten: "Lê Minh Châu", sdt: "0863953854", email: "docgia05@example.com", hanThe: ngayCach(60), khoa: false },
-    { ma: "DG006", ten: "Lê Thùy Trang", sdt: "0386938649", email: "docgia06@example.com", hanThe: ngayCach(-5), khoa: false },
-    { ma: "DG007", ten: "Phạm Minh Đức", sdt: "0836492618", email: "docgia07@example.com", hanThe: ngayCach(30), khoa: false }
+    { ma: "DG001", ten: "Trần Thị Bình", sdt: "0638658472", email: "binhtt@gmail.com", hanThe: ngayCach(200), khoa: false },
+    { ma: "DG002", ten: "Lê Văn Cường", sdt: "0638627664", email: "cuonglv@gmail.com", hanThe: ngayCach(150), khoa: false },
+    { ma: "DG003", ten: "Nguyễn Phương Thảo", sdt: "0853862863", email: "thaonp@gmail.com", hanThe: ngayCach(90), khoa: false },
+    { ma: "DG004", ten: "Nguyễn Văn An", sdt: "0386489738", email: "annv@gmail.com", hanThe: ngayCach(120), khoa: true },
+    { ma: "DG005", ten: "Lê Minh Châu", sdt: "0863953854", email: "chaulm@gmail.com", hanThe: ngayCach(60), khoa: false },
+    { ma: "DG006", ten: "Lê Thùy Trang", sdt: "0386938649", email: "tranglt@gmail.com", hanThe: ngayCach(-5), khoa: false },
+    { ma: "DG007", ten: "Phạm Minh Đức", sdt: "0836492618", email: "ducpm@gmail.com", hanThe: ngayCach(30), khoa: false }
   ],
   // Mỗi cuốn trong phiếu có ngày trả riêng; ngayTra = null nghĩa là chưa trả
   phieu: [
