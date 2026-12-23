@@ -51,10 +51,8 @@ BEGIN TRY
         (4, 6, '2026-12-04', 0, N'Nguyên vẹn');
 
     UPDATE s
-    SET SoLuongTon = CASE
-        WHEN s.ISBN = N'978-604-007' THEN 0
-        ELSE s.SoLuongTong - ISNULL(dang_muon.SL, 0)
-    END
+    SET SoLuongTon = s.SoLuongTong - ISNULL(dang_muon.SL, 0)
+```[cite: 9]
     FROM Sach s
     OUTER APPLY (
         SELECT COUNT(*) AS SL
