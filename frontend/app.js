@@ -28,8 +28,11 @@ function hienTien(so) {
 
 // Số ngày trễ (không trễ thì bằng 0)
 function soNgayTre(hanTra, ngayTra) {
-  const soNgay = (new Date(ngayTra) - new Date(hanTra)) / (24 * 60 * 60 * 1000);
-  return Math.max(0, Math.round(soNgay));
+  const [y1, m1, d1] = String(hanTra).split("-").map(Number);
+  const [y2, m2, d2] = String(ngayTra).split("-").map(Number);
+  const msHan = Date.UTC(y1, m1 - 1, d1);
+  const msTra = Date.UTC(y2, m2 - 1, d2);
+  return Math.max(0, Math.floor((msTra - msHan) / (24 * 60 * 60 * 1000)));
 }
 
 // Đổi ký tự đặc biệt để dữ liệu người dùng nhập không chạy như HTML
@@ -666,6 +669,11 @@ function kiemTraMuon(maDG, dsISBN) {
   if (trangThai !== "Hoạt động") {
     loi.push(`BR03: Thẻ ${trangThai.toLowerCase()}, không được mượn sách.`);
   }
+  const coQuaHan = db.phieu.some(
+    p => p.maDG === maDG && p.hanTra < ngayCach(0) && p.sach.some(s => !s.ngayTra)
+  );
+  
+  if (coQuaHan) loi.push("BR03: Độc giả đang có phiếu quá hạn chưa trả.");
   for (const isbn of dsISBN) {
     const s = timSachTheoISBN(isbn);
     if (s.conLai <= 0) loi.push(`BR05: Sách "${s.ten}" đã hết trên giá.`);
