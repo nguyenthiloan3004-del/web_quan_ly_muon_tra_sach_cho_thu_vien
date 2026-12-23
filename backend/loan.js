@@ -109,6 +109,9 @@ function xacNhanTraSach({ state, requestId, MaPhieu, MaSach, NgayTraThucTe, Tinh
   if (chiTiet.NgayTraThucTe !== null) {
     return { ok: false, message: 'Cuốn sách này đã được xác nhận trả' };
   }
+  if (!isValidDateInput(NgayTraThucTe) || !isValidDateInput(phieu.HanTra)) {
+    return { ok: false, message: 'Ngày trả hoặc hạn trả không hợp lệ' };
+  }
 
   const sach = state.Sach.find((s) => s.MaSach === MaSach);
   const ngayTraMs = toUtcDayMs(NgayTraThucTe);
