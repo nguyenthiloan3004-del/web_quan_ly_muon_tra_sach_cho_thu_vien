@@ -257,12 +257,18 @@ const nghiepVu={
     const canTra=dsISBN.map(isbn=>p.sach.find(s=>s.isbn===isbn&&!s.ngayTra));if(canTra.some(s=>!s))loiLocal("Có sách không thuộc phiếu hoặc đã trả.");
     const tienPhat=canTra.reduce((tong,s)=>tong+phatChuaTra(p,s),0);
     if(tienPhat>0&&!daThu)loiLocal("Độc giả cần nộp phạt trước khi hoàn tất trả sách.");
-    for(const s of canTra){s.ngayTra=ngayCach(0);s.phat=phatChuaTra(p,s);const b=sachPhaiCo(s.isbn);if (tinhTrang === "Nguyên vẹn") {
-  b.conLai++;
-} else {
-  b.soLuong--;
-  if (b.conLai > b.soLuong) b.conLai = b.soLuong;
-}
+    for (const s of canTra) {
+      s.ngayTra = ngayCach(0);
+      s.phat = phatChuaTra(p, s);
+      const b = sachPhaiCo(s.isbn);
+
+      if (tinhTrang === "Nguyên vẹn") {
+        b.conLai++;
+      } else {
+        b.soLuong--;
+        if (b.conLai > b.soLuong) b.conLai = b.soLuong;
+      }
+    }
     return p;
   });}
 };
