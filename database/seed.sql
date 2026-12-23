@@ -50,15 +50,18 @@ BEGIN TRY
         (3, 5, NULL, 0, NULL),
         (4, 6, '2026-12-04', 0, N'Nguyên vẹn');
 
-    UPDATE s
-    SET SoLuongTon = s.SoLuongTong - ISNULL(dang_muon.SL, 0)
-```[cite: 9]
+   UPDATE s
+    SET SoLuongTon = CASE
+        WHEN s.SoLuongTong - ISNULL(dang_muon.SL, 0) < 0 THEN 0
+        ELSE s.SoLuongTong - ISNULL(dang_muon.SL, 0)
+    END
     FROM Sach s
     OUTER APPLY (
         SELECT COUNT(*) AS SL
         FROM ChiTietPhieuMuon ct
         JOIN PhieuMuon pm ON pm.MaPhieu = ct.MaPhieu
         WHERE ct.MaSach = s.MaSach
+          AND ct.NgayTraThucTe IS NULL
           AND pm.TrangThai IN (N'DangMuon', N'QuaHan')
     ) dang_muon;
 
