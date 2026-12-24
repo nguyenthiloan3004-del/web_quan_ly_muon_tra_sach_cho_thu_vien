@@ -1,5 +1,7 @@
 const http = require('http');
 const { URL } = require('url');
+const fs = require('fs');
+const pathModule = require('path');
 
 const { checkLogin } = require('./login');
 const { getBooks, searchBooks, addBook, updateBook, deleteBook } = require('./books');
@@ -412,7 +414,42 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, { ok: true, hanTra: hanMoi, phieu });
     }
+if (req.method === 'GET' && !path.startsWith('/api/')) {
+      const fileMap = {
+        '/': 'index.html',
+        '/index.html': 'index.html',
+        '/app.js': 'app.js',
+        '/style.css': 'style.css'
+      };
 
+      const baseDir = pathModule.resolve(__dirname);
+      const imagesDir = pathModule.resolve(baseDir, 'images');
+      let fullPath = null;
+
+      if (fileMap[path]) {
+        fullPath = pathModule.resolve(baseDir, fileMap[path]);
+      } else if (path.startsWith('/images/')) {
+        const candidate = pathModule.resolve(imagesDir, path.slice('/images/'.length));
+        if (candidate.startsWith(imagesDir + pathModule.sep)) {
+          fullPath = candidate;
+        }
+      }
+
+      if (fullPath && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+        const ext = pathModule.extname(fullPath).toLowerCase();
+        const mime = {
+          '.html': 'text/html; charset=utf-8',
+          '.js': 'application/javascript; charset=utf-8',
+          '.css': 'text/css; charset=utf-8',
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+          '.png': 'image/png',
+          '.webp': 'image/webp'
+        }[ext] || 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': mime });
+        return fs.createReadStream(fullPath).pipe(res);
+      }
+    }
     return sendJson(res, 404, { ok: false, message: 'Không tìm thấy API endpoint' });
   } catch (err) {
     return sendJson(res, 500, { ok: false, message: 'Lỗi server hoặc JSON không hợp lệ' });
