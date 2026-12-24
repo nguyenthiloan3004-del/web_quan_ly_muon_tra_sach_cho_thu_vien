@@ -464,6 +464,7 @@ function veTraCuu() {
       : "Không tìm thấy tài liệu phù hợp với từ khóa của bạn. Vui lòng kiểm tra lại từ khóa.";
   }
   $("khongCoKetQua").classList.toggle("an", ketQua.length > 0);
+}
 
 function chonTheLoai(loai) {
   theLoaiChon = loai;
@@ -763,9 +764,10 @@ function veBangMuon() {
   const canhBaoDu5 = tongDangCo === SO_SACH_TOI_DA
     ? `<div class="hop-loi">Lưu ý: Độc giả đã đủ giới hạn tối đa ${SO_SACH_TOI_DA} cuốn.</div>`
     : "";
-  $("mLoi").innerHTML = canhBaoDu5 + loi.map(l => `<div class="hop-loi">${sachHTML(l)}</div>`).join("");
+ $("mLoi").innerHTML = canhBaoDu5 + loi.map(l => `<div class="hop-loi">${sachHTML(l)}</div>`).join("");
   $("nutTaoPhieu").disabled=loi.length>0||sachChon.length===0;
-  
+}
+
 function boSach(viTri) {
   sachChon.splice(viTri, 1);
   veBangMuon();
