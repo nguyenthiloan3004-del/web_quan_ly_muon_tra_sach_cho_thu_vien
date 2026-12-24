@@ -1,8 +1,14 @@
-let books = [
-  { id: 1, isbn: '978-0132350884', title: 'Clean Code', author: 'Robert C. Martin', category: 'CNTT', total: 5, available: 3 },
-  { id: 2, isbn: '978-0131103627', title: 'C Programming', author: 'Kernighan', category: 'CNTT', total: 3, available: 0 }
-];
-let nextId = 3;
+const seed = require('./seed');
+let books = seed.sach.map((b,i)=>({id:i+1,isbn:b.isbn,title:b.ten,author:b.tacGia,category:b.theLoai,total:b.soLuong,available:b.conLai,description:b.moTa,image:null}));
+let nextId = books.length+1;
+function hopLeAnh(img) {
+  if (img == null) return true;
+  const m = typeof img==='string' && /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(img);
+  if(!m)return false;
+  const b=Buffer.from(m[2],'base64');
+  if(b.length>1024*1024 || b.toString('base64')!==m[2])return false;
+  return m[1]==='jpeg'?b.subarray(0,3).equals(Buffer.from([255,216,255])):m[1]==='png'?b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';
+}
 
 function getBooks() {
   return books;
@@ -25,16 +31,17 @@ function addBook(data) {
   const author = (data.author || '').trim();
   const category = (data.category || '').trim();
   const total = Number(data.total);
-  if (!isbn || !title || !author) {
+  if (!/^[0-9-]+$/.test(isbn) || !title || !author) {
     return { ok: false, msg: 'Thiếu thông tin sách' };
   }
-  if (!Number.isInteger(total) || total < 1) {
-    return { ok: false, msg: 'Số lượng phải >= 1' };
+  if (!Number.isInteger(total) || total < 0) {
+    return { ok: false, msg: 'Số lượng phải >= 0' };
   }
   if (books.some(b => b.isbn === isbn)) {
     return { ok: false, msg: 'Trùng mã ISBN' };
   }
-  const book = { id: nextId++, isbn, title, author, category, total, available: total };
+  if(!hopLeAnh(data.image))return {ok:false,msg:'Ảnh bìa không hợp lệ hoặc vượt 1 MB'};
+  const book = { id: nextId++, isbn, title, author, category, total, available: total, description:String(data.description||''), image:data.image||null };
   books.push(book);
   return { ok: true, msg: 'Thêm sách thành công', book };
 }
@@ -54,6 +61,10 @@ function updateBook(id, data) {
   if (books.some(b => b.id !== book.id && b.isbn === isbn)) {
     return { ok: false, msg: 'Trùng mã ISBN' };
   }
+  if(isbn!==book.isbn)return {ok:false,msg:'Không được đổi ISBN.'};
+  if(!hopLeAnh(data.image))return {ok:false,msg:'Ảnh bìa không hợp lệ hoặc vượt 1 MB'};
+  if(data.description!==undefined)book.description=String(data.description);
+  if(data.image!==undefined)book.image=data.image;
   book.isbn = isbn;
   book.title = (data.title || book.title).trim();
   book.author = (data.author || book.author).trim();
