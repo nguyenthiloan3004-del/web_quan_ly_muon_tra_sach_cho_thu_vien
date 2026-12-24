@@ -98,28 +98,14 @@ async function api(method, path, body) {
   return data;
 }
 
-// Backend nhóm chưa có cột ảnh/mô tả và email/hạn thẻ trong API.
-// Chỉ các trường bổ sung này được lưu cục bộ; dữ liệu nghiệp vụ vẫn lấy từ server.
-// Khóa gồm ID và mã bản ghi để tránh dùng nhầm dữ liệu mẫu khi server khởi động lại.
-const KHO_PHU = 'thuVien_BTL_CNPMm_phu_v1';
-let boNhoPhu = { sach:{}, docGia:{} }, loiLuuPhu=false;
-try { const d=JSON.parse(docBoNho(KHO_PHU)||'null'); if(d?.sach&&d?.docGia)boNhoPhu=d; } catch {}
-function khoaSach(b){return b.id+'|'+b.isbn;}
-function khoaDocGia(d){return d.id+'|'+d.studentCode;}
-function luuPhu(loai,khoa,giaTri){
-  boNhoPhu[loai][khoa]=giaTri;
-  try { localStorage.setItem(KHO_PHU,JSON.stringify(boNhoPhu)); loiLuuPhu=false; }
-  catch { loiLuuPhu=true; /* vẫn hiện trong phiên hiện tại */ }
-}
+// Ánh xạ trực tiếp dữ liệu server; không lưu nghiệp vụ ở localStorage.
 function doiSach(b) {
-  const phu=boNhoPhu.sach[khoaSach(b)]||{};
   return { id:b.id, isbn:b.isbn, ten:b.title, tacGia:b.author, theLoai:b.category === 'CNTT' ? 'Công nghệ' : b.category,
-    soLuong:b.total, conLai:b.available, moTa:b.description??phu.moTa??'', hinhAnh:b.image??phu.hinhAnh??null };
+    soLuong:b.total, conLai:b.available, moTa:b.description||'', hinhAnh:b.image||null };
 }
 function doiDocGia(d) {
-  const phu=boNhoPhu.docGia[khoaDocGia(d)]||{};
-  return { id:d.id, ma:d.studentCode, ten:d.name, sdt:d.phone || '', email:d.email??phu.email??'',
-    hanThe:d.expiryDate??phu.hanThe??'', khoa:d.status === 'BiKhoa' };
+  return { id:d.id, ma:d.studentCode, ten:d.name, sdt:d.phone||'', email:d.email||'',
+    hanThe:d.expiryDate||'', khoa:d.status==='BiKhoa' };
 }
 async function taiDuLieu() {
   const data=await api('GET','bootstrap');
@@ -138,12 +124,6 @@ function kiemTraChonMuon(ma,ds){
   if(!Array.isArray(ds)||!ds.length||new Set(ds).size!==ds.length)loiLocal('Chọn ít nhất một cuốn, không được trùng sách.');
   const loi=kiemTraMuon(ma,ds);if(loi.length)loiLocal(loi.join('\n'));
 }
-function maDocGiaMoi(all){
-  // Backend tự tạo mã DG từ số độc giả + 101 khi đăng ký; chọn mã DG thấp để tránh trùng.
-  const used=new Set(all.map(d=>d.studentCode));
-  for(let i=1;i<10000;i++){const ma='DG'+String(i).padStart(3,'0');if(!used.has(ma)&&ma!=='DG'+String(all.length+101).padStart(3,'0'))return ma;}
-  loiLocal('Không tạo được mã độc giả.');
-}
 // Gọi đúng endpoint và cấu trúc JSON của BTL_CNPMm.zip.
 const nghiepVu = {
   async dangNhap({ten,matKhau,vaiTro}) {
@@ -157,7 +137,6 @@ const nghiepVu = {
     if(b.matKhau!==b.nhapLai)loiLocal('Mật khẩu nhập lại không khớp.');
     const loi=kiemTraLienHe(b.sdt,b.email);if(loi)loiLocal(loi);
     const data=await api('POST','register',b);
-    if(data.reader)luuPhu('docGia',khoaDocGia(data.reader),{email:b.email,hanThe:ngayCach(365)});
     return data;
   },
   async xemSach(isbn) {
@@ -178,29 +157,25 @@ const nghiepVu = {
   },
   async luuSach(ma,b) {
     quyenThuThu();
-    const cu=ma?timSachTheoISBN(ma):null;
-    if(!/^[0-9-]+$/.test(b.isbn)||!b.ten||!b.tacGia||!Number.isInteger(b.soLuong)||b.soLuong<(ma?0:1))loiLocal('Thông tin sách không hợp lệ. Sách mới cần số lượng tối thiểu 1.');
-    const body={isbn:b.isbn,title:b.ten,author:b.tacGia,category:b.theLoai,total:b.soLuong};
+    if(!/^[0-9-]+$/.test(b.isbn)||!b.ten||!b.tacGia||!Number.isInteger(b.soLuong)||b.soLuong<0)loiLocal('Thông tin sách không hợp lệ.');
+    const body={isbn:b.isbn,title:b.ten,author:b.tacGia,category:b.theLoai,total:b.soLuong,description:b.moTa||''};
+    if(b.hinhAnh!==undefined)body.image=b.hinhAnh;
     const result=await api(ma?'PUT':'POST','books'+(ma?'/'+idSach(ma):''),body);
-    luuPhu('sach',khoaSach(result.book),{moTa:b.moTa||'',hinhAnh:b.hinhAnh===undefined?(cu?.hinhAnh||null):b.hinhAnh});
     return doiSach(result.book);
   },
   async luuDocGia(ma,b) {
     quyenThuThu();
     if(!b.ten)loiLocal('Vui lòng nhập họ tên.');
     const loi=kiemTraLienHe(b.sdt,b.email);if(loi)loiLocal(loi);
-    const cu=ma?timDocGiaTheoMa(ma):null;
-    const body={name:b.ten,phone:b.sdt};
-    if(!ma)body.studentCode=maDocGiaMoi(await api('GET','readers'));
+    const body={name:b.ten,phone:b.sdt,email:b.email};
     const data=await api(ma?'PUT':'POST','readers'+(ma?'/'+idDocGia(ma):''),body);
-    luuPhu('docGia',khoaDocGia(data.reader),{email:b.email,hanThe:cu?cu.hanThe:ngayCach(365)});
     return doiDocGia(data.reader);
   },
   khoaThe(ma,khoa) { quyenThuThu();return api('PATCH','readers/'+idDocGia(ma)+'/status',{status:khoa?'BiKhoa':'HoatDong'}); },
   async lapPhieu(ma,ds) {
     quyenThuThu();await taiDuLieu();kiemTraChonMuon(ma,ds);
     const data=await api('POST','loans',{requestId:maYeuCau(),MaDG:idDocGia(ma),danhSachMaSach:ds.map(idSach),NgayMuon:ngayCach(0)});
-    return {ma:'PM-'+data.phieu.MaPhieu};
+    return {ma:data.ma||('PM-'+data.phieu.NgayMuon.slice(0,4)+'-'+String(data.phieu.MaPhieu).padStart(4,'0'))};
   },
   async giaHanTra(ma,soNgay) {
     quyenThuThu();await taiDuLieu();const p=db.phieu.find(p=>p.ma===ma);const lyDo=lyDoKhongGiaHan(p);if(lyDo)loiLocal(lyDo);
@@ -336,7 +311,7 @@ $("nutDangKy").onclick = () => thucHien(async function () {
     $("loiDangKy").classList.remove("an");
     return;
   }
-  thongBao("Đăng ký thành công. Mã thẻ của bạn là " + data.maDG + (loiLuuPhu ? "\nHạn thẻ chỉ hiển thị trong phiên này do không lưu được bộ nhớ trình duyệt." : ""));
+  thongBao("Đăng ký thành công. Mã thẻ của bạn là " + data.maDG);
   xoaO(["kHoTen", "kSdt", "kEmail", "kTenDN", "kMatKhau", "kNhapLai"]);
   hienFormDangKy(false); $("tenDN").value = ten; $("vaiTro").value = "docgia";
 });
@@ -497,7 +472,6 @@ $("nutLuuSach").onclick = () => thucHien(async function () {
   if (!/^[0-9-]+$/.test(isbn)) loiIsbn = "ISBN chỉ gồm số và dấu gạch ngang."; else if (!sachCu && timSachTheoISBN(isbn)) loiIsbn = "ISBN đã tồn tại.";
   if ($("sSoLuong").value === "" || !Number.isInteger(soLuong)) loiSL = "Số lượng phải là số nguyên.";
   else if (soLuong < 0) loiSL = "Số lượng không được âm.";
-  else if (!sachCu && soLuong === 0) loiSL = "Sách mới cần số lượng từ 1 trở lên.";
   else if (soLuong < dangChoMuon) loiSL = `Đang cho mượn ${dangChoMuon} cuốn, số lượng không được nhỏ hơn.`;
   if (!ten || !tacGia) loiKhac = "Vui lòng nhập tên sách và tác giả.";
   $("sIsbn").classList.toggle("sai", loiIsbn !== ""); $("sSoLuong").classList.toggle("sai", loiSL !== "");
@@ -508,7 +482,7 @@ $("nutLuuSach").onclick = () => thucHien(async function () {
   if (anhDangChon !== undefined) thongTin.hinhAnh = anhDangChon;
   try { await nghiepVu.luuSach(isbnDangSua, thongTin); } catch (loi) { $("loiSach").textContent = loi.message; return; }
   await taiDuLieu(); xoaFormSach(); veSach();
-  thongBao("Đã lưu thông tin sách qua API. " + (loiLuuPhu ? "Bộ nhớ trình duyệt không lưu được ảnh/mô tả; chỉ hiển thị trong phiên hiện tại." : "Ảnh và mô tả chỉ lưu tại trình duyệt (backend nhóm chưa hỗ trợ)."));
+  thongBao("Đã lưu thông tin sách thành công qua API.");
 });
 $("huySach").onclick = xoaFormSach; $("timSach").oninput = veSach;
 
@@ -547,7 +521,7 @@ $("nutThemDocGia").onclick = () => thucHien(async function () {
   try { d = await nghiepVu.luuDocGia(sua, { ten: $("dTen").value.trim(), sdt: $("dSdt").value.trim(), email: $("dEmail").value.trim() }); }
   catch (loi) { $("loiDocGia").textContent = loi.message; return; }
   await taiDuLieu(); xoaFormDocGia(); veDocGia();
-  thongBao((sua ? "Đã sửa thông tin " + d.ma : "Đã thêm độc giả " + d.ma + ". Có thể lập phiếu mượn ngay.") + (loiLuuPhu ? "\nKhông lưu được email/hạn thẻ vào bộ nhớ trình duyệt; chỉ hiển thị trong phiên hiện tại." : "\nEmail và hạn thẻ lưu tại trình duyệt; backend nhóm chưa hỗ trợ các trường này."));
+  thongBao((sua ? "Đã sửa thông tin " + d.ma : "Đã thêm độc giả " + d.ma + ". Có thể lập phiếu mượn ngay."));
 });
 $("timDocGia").oninput = veDocGia; $("locDocGia").onchange = veDocGia;
 
@@ -587,8 +561,8 @@ function hienLoiMuon(dsLoi, moHopThoai = false) {
   if (moHopThoai && noiDung) thongBao(noiDung);
 }
 function taoMaPhieu() {
-  // Backend đánh số PM-1, PM-2...; mã cuối cùng do server xác nhận.
-  return "PM-" + (db.phieu.length+1);
+  const cacSo=db.phieu.map(p=>Number(p.MaPhieu)||0);
+  return "PM-"+new Date().getFullYear()+"-"+String(Math.max(0,...cacSo)+1).padStart(4,"0");
 }
 function veMuon() {
   veChoMuon();
