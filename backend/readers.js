@@ -4,6 +4,10 @@ let readers = [
 ];
 let nextId = 3;
 
+function hopLeSdt(phone) {
+  return phone === '' || /^0[0-9]{9}$/.test(phone);
+}
+
 function getReaders() {
   return readers;
 }
@@ -14,6 +18,9 @@ function addReader(data) {
   const phone = (data.phone || '').trim();
   if (!studentCode || !name) {
     return { ok: false, msg: 'Thiếu mã SV hoặc họ tên' };
+  }
+  if (!hopLeSdt(phone)) {
+    return { ok: false, msg: 'Số điện thoại không hợp lệ' };
   }
   if (readers.some(r => r.studentCode === studentCode)) {
     return { ok: false, msg: 'Mã SV đã tồn tại' };
@@ -26,8 +33,12 @@ function addReader(data) {
 function updateReader(id, data) {
   const reader = readers.find(r => r.id === Number(id));
   if (!reader) return { ok: false, msg: 'Không tìm thấy độc giả' };
+  const phone = data.phone === undefined ? reader.phone : String(data.phone).trim();
+  if (!hopLeSdt(phone)) {
+    return { ok: false, msg: 'Số điện thoại không hợp lệ' };
+  }
   reader.name = (data.name || reader.name).trim();
-  reader.phone = (data.phone || reader.phone).trim();
+  reader.phone = phone;
   return { ok: true, msg: 'Cập nhật thành công', reader };
 }
 
@@ -44,4 +55,5 @@ function setCardStatus(id, status) {
     reader
   };
 }
+
 module.exports = { getReaders, addReader, updateReader, setCardStatus };
