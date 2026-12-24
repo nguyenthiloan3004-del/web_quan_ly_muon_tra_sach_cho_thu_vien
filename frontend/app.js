@@ -457,8 +457,13 @@ function veTraCuu() {
       </div></div>`;
   }).join("");
 
+ const tongConLaiKho = db.sach.reduce((sum, s) => sum + s.conLai, 0);
+  if (ketQua.length === 0) {
+    $("khongCoKetQua").textContent = tongConLaiKho === 0
+      ? "Kho hiện đã hết toàn bộ sách có thể cho mượn."
+      : "Không tìm thấy tài liệu phù hợp với từ khóa của bạn. Vui lòng kiểm tra lại từ khóa.";
+  }
   $("khongCoKetQua").classList.toggle("an", ketQua.length > 0);
-}
 
 function chonTheLoai(loai) {
   theLoaiChon = loai;
@@ -672,22 +677,23 @@ let maDGDangChon = ""; // độc giả đang được lập phiếu
 // Trả về mảng các lỗi vi phạm quy tắc (mảng rỗng = hợp lệ)
 function kiemTraMuon(maDG, dsISBN) {
   const loi = [];
+  const d = timDocGiaTheoMa(maDG);
+  const trangThai = trangThaiThe(d);
   const tong = demDangMuon(maDG) + dsISBN.length;
-  if (tong > SO_SACH_TOI_DA) {
-    loi.push(`BR01: Tổng số sách là ${tong} cuốn, tối đa ${SO_SACH_TOI_DA} cuốn.`);
-  }
-  const trangThai = trangThaiThe(timDocGiaTheoMa(maDG));
+
   if (trangThai !== "Hoạt động") {
     loi.push(`BR03: Thẻ ${trangThai.toLowerCase()}, không được mượn sách.`);
   }
   const coQuaHan = db.phieu.some(
-    p => p.maDG === maDG && p.hanTra < ngayCach(0) && p.sach.some(s => !s.ngayTra)
+    p => p.maDG === maDG && p.hanTra <= ngayCach(0) && p.sach.some(s => !s.ngayTra)
   );
-  
-  if (coQuaHan) loi.push("BR03: Độc giả đang có phiếu quá hạn chưa trả.");
+  if (coQuaHan) loi.push("BR03: Độc giả đang có phiếu quá hạn hoặc đến hạn chưa trả.");
+  if (tong > SO_SACH_TOI_DA) {
+    loi.push(`BR01: Tổng số sách là ${tong} cuốn, tối đa ${SO_SACH_TOI_DA} cuốn.`);
+  }
   for (const isbn of dsISBN) {
     const s = timSachTheoISBN(isbn);
-    if (s.conLai <= 0) loi.push(`BR05: Sách "${s.ten}" đã hết trên giá.`);
+    if (!s || s.conLai <= 0) loi.push(`BR05: Sách "${s ? s.ten : isbn}" đã hết trên giá.`);
   }
   return loi;
 }
@@ -752,11 +758,14 @@ function veBangMuon() {
   }).
   join("");
 
-  const loi = kiemTraMuon(maDG, sachChon);
-  $("mLoi").innerHTML = loi.map(l => `<div class="hop-loi">${sachHTML(l)}</div>`).join("");
+ const loi = kiemTraMuon(maDG, sachChon);
+  const tongDangCo = demDangMuon(maDG) + sachChon.length;
+  const canhBaoDu5 = tongDangCo === SO_SACH_TOI_DA
+    ? `<div class="hop-loi">Lưu ý: Độc giả đã đủ giới hạn tối đa ${SO_SACH_TOI_DA} cuốn.</div>`
+    : "";
+  $("mLoi").innerHTML = canhBaoDu5 + loi.map(l => `<div class="hop-loi">${sachHTML(l)}</div>`).join("");
   $("nutTaoPhieu").disabled=loi.length>0||sachChon.length===0;
-}
-
+  
 function boSach(viTri) {
   sachChon.splice(viTri, 1);
   veBangMuon();
