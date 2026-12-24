@@ -70,7 +70,7 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
       for (let i = 0; i < slCan; i++) sachCanMuon.push(sach);
     }
 
-    const MaPhieu = state.PhieuMuon.length + 1;
+    const MaPhieu = Math.max(0,...state.PhieuMuon.map(p=>p.MaPhieu))+1;
     const HanTraMs = ngayMuonMs + LOAN_DAYS * MS_PER_DAY;
 
     const phieuMoi = {
@@ -80,7 +80,7 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
       HanTra: formatDateUtc(HanTraMs),
       TrangThai: 'DangMuon',
     };
-    state.PhieuMuon.push(phieuMoi);
+    state.PhieuMuon.unshift(phieuMoi);
 
     for (const sach of sachCanMuon) {
       sach.SoLuongTon -= 1;
