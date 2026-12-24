@@ -1,3 +1,4 @@
+const seed = require('./seed');
 const http = require('http');
 const { URL } = require('url');
 const fs = require('fs');
@@ -5,52 +6,41 @@ const pathModule = require('path');
 
 const { checkLogin } = require('./login');
 const { getBooks, searchBooks, addBook, updateBook, deleteBook } = require('./books');
-const { getReaders, addReader, updateReader, setCardStatus } = require('./readers');
+const { maDocGiaMoi, getReaders, addReader, updateReader, setCardStatus } = require('./readers');
 const { lapPhieuMuon, xacNhanTraSach } = require('./loan');
 
 const PORT = 3000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const FINE_PER_DAY = 5000;
-const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_BODY_BYTES = 2 * 1024 * 1024; // ảnh 1MB mã hóa base64 làm JSON dài hơn
 
-const users = [
-  {
-    email: 'thuthu@tlu.edu.vn',
-    username: 'thuthu01',
-    password: '123',
-    active: true,
-    role: 'ThuThu',
-    hoTen: 'Nguyễn Văn A',
-    maDG: null
-  },
-  {
-    email: 'an@tlu.edu.vn',
-    username: 'docgia01',
-    password: '123',
-    active: true,
-    role: 'DocGia',
-    hoTen: 'Nguyễn Văn An',
-    maDG: 'A40001'
-  }
-];
+// Tài khoản mẫu: đồng bộ tên, mã thẻ và mật khẩu như frontend gốc.
+const users=seed.taiKhoan.map(u=>({
+  email: u.vaiTro==='thuthu'?'thuthu@tlu.edu.vn':seed.docGia.find(d=>d.ma===u.maDG).email,
+  username:u.ten,password:u.matKhau,active:true,role:u.vaiTro==='thuthu'?'ThuThu':'DocGia',
+  hoTen:u.hoTen,maDG:u.maDG||null
+}));
 
 const reservations = {};
 
 const loanState = {
-  DocGia: [
-    { MaDG: 1, HoTen: 'Nguyễn Văn An', TrangThaiThe: 'HoatDong' },
-    { MaDG: 2, HoTen: 'Đỗ Quỳnh Em', TrangThaiThe: 'BiKhoa' }
-  ],
-  Sach: [
-    { MaSach: 1, TenSach: 'Clean Code', SoLuongTon: 3 },
-    { MaSach: 2, TenSach: 'C Programming', SoLuongTon: 0 }
-  ],
-  PhieuMuon: [],
-  ChiTietPhieuMuon: [],
+  DocGia: [],
+  Sach: [],
+  // Giữ số phiếu, ngày mượn/trả, tiền phạt và liên kết ISBN/mã độc giả của mẫu frontend.
+  PhieuMuon: seed.phieu.map(p=>({MaPhieu:Number(p.ma.split('-').pop()),maHienThi:p.ma,
+    MaDG:getReaders().find(r=>r.studentCode===p.maDG).id,NgayMuon:p.ngayMuon,HanTra:p.hanTra,
+    TrangThai:p.sach.every(b=>b.ngayTra)?'DaTra':'DangMuon'})),
+  ChiTietPhieuMuon: seed.phieu.flatMap(p=>p.sach.map(b=>({MaPhieu:Number(p.ma.split('-').pop()),
+    MaSach:getBooks().find(s=>s.isbn===b.isbn).id,NgayTraThucTe:b.ngayTra,TienPhat:b.phat,
+    PhatTichLuy:b.phatTichLuy||0,TinhTrangTra:b.ngayTra?'BinhThuong':null}))),
   lichSuGiaHanTheoPhieu: {},
   processedRequests: new Map(),
   activeLocks: new Set()
 };
+
+function maPhieuHienThi(p){return p.maHienThi||'PM-'+String(p.NgayMuon).slice(0,4)+'-'+String(p.MaPhieu).padStart(4,'0');}
+function ngayHomNay(){return new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});}
+function trangThaiThucTe(r){return r.status==='BiKhoa'?'BiKhoa':r.expiryDate&&r.expiryDate<ngayHomNay()?'HetHan':'HoatDong';}
 
 function toUtcDayMs(dateInput) {
   const d = new Date(dateInput || new Date().toISOString().slice(0, 10));
@@ -66,9 +56,9 @@ function syncLoanState() {
     const existing = loanState.DocGia.find(dg => dg.MaDG === r.id);
     if (existing) {
       existing.HoTen = r.name;
-      existing.TrangThaiThe = r.status;
+      existing.TrangThaiThe = trangThaiThucTe(r);
     } else {
-      loanState.DocGia.push({ MaDG: r.id, HoTen: r.name, TrangThaiThe: r.status });
+      loanState.DocGia.push({ MaDG: r.id, HoTen: r.name, TrangThaiThe: trangThaiThucTe(r) });
     }
   }
   for (const b of getBooks()) {
@@ -117,7 +107,7 @@ function buildLoansPayload() {
 
     return {
       MaPhieu: pm.MaPhieu,
-      ma: `PM-${pm.MaPhieu}`,
+      ma: maPhieuHienThi(pm),
       maDG: reader ? reader.studentCode : String(pm.MaDG),
       ngayMuon: pm.NgayMuon,
       hanTra: pm.HanTra,
@@ -223,16 +213,15 @@ const server = http.createServer(async (req, res) => {
       const username = (body.ten || body.username || '').trim();
       const password = body.matKhau || body.password || '';
 
-      if (!hoTen || !email || !username || password.length < 6) {
+      if (!hoTen || !email || !username || password.length < 6 || (body.nhapLai!==undefined&&body.nhapLai!==password)) {
         return sendJson(res, 400, { ok: false, message: 'Thiếu thông tin hoặc mật khẩu dưới 6 ký tự' });
       }
       if (users.some(u => u.email.toLowerCase() === email || (u.username && u.username.toLowerCase() === username.toLowerCase()))) {
         return sendJson(res, 400, { ok: false, message: 'Email hoặc tên đăng nhập đã tồn tại' });
       }
 
-      const readers = getReaders();
-      const studentCode = `DG${String(readers.length + 101).padStart(3, '0')}`;
-      const readerRes = addReader({ studentCode, name: hoTen, phone: sdt });
+      const studentCode = maDocGiaMoi();
+      const readerRes = addReader({ studentCode, name: hoTen, phone: sdt, email });
       if (!readerRes.ok) {
         return sendJson(res, 400, { ok: false, message: readerRes.msg });
       }
@@ -306,6 +295,7 @@ const server = http.createServer(async (req, res) => {
       const id = Number(readerIdMatch[1]);
       const body = await readBody(req);
       const result = updateReader(id, body);
+      if(result.ok)for(const u of users){if(u.maDG===result.reader.studentCode)u.hoTen=result.reader.name;}
       syncLoanState();
       return sendJson(res, result.ok ? 200 : 400, result);
     }
@@ -367,7 +357,7 @@ const server = http.createServer(async (req, res) => {
           if (reservations[reader.studentCode].length === 0) delete reservations[reader.studentCode];
         }
       }
-      return sendJson(res, result.ok ? 201 : 400, result);
+      return sendJson(res, result.ok ? 201 : 400, result.ok?{...result,ma:maPhieuHienThi(result.phieu)}:result);
     }
 
     if (req.method === 'POST' && path === '/api/loans/return') {
@@ -394,6 +384,8 @@ const server = http.createServer(async (req, res) => {
       if (!phieu) {
         return sendJson(res, 404, { ok: false, message: 'Không tìm thấy phiếu mượn' });
       }
+      const r=getReaders().find(d=>d.id===phieu.MaDG);
+      if(!r||trangThaiThucTe(r)!=='HoatDong')return sendJson(res,400,{ok:false,message:'Thẻ độc giả phải đang hoạt động.'});
       if (phieu.TrangThai === 'DaTra') {
         return sendJson(res, 400, { ok: false, message: 'Phiếu đã trả, không thể gia hạn' });
       }
@@ -401,7 +393,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, message: 'Số ngày gia hạn phải là số nguyên dương' });
       }
 
-      const todayMs = toUtcDayMs(new Date().toISOString().slice(0, 10));
+      const todayMs = toUtcDayMs(ngayHomNay());
       const hanCuMs = toUtcDayMs(phieu.HanTra);
       const mocMs = Math.max(hanCuMs, todayMs);
       const hanMoiMs = mocMs + soNgay * MS_PER_DAY;
@@ -459,7 +451,7 @@ const server = http.createServer(async (req, res) => {
 
       if (fullPath && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
         const ext = pathModule.extname(fullPath).toLowerCase();
-        const mime = {
+        let mime = {
           '.html': 'text/html; charset=utf-8',
           '.js': 'application/javascript; charset=utf-8',
           '.css': 'text/css; charset=utf-8',
@@ -468,6 +460,7 @@ const server = http.createServer(async (req, res) => {
           '.png': 'image/png',
           '.webp': 'image/webp'
         }[ext] || 'application/octet-stream';
+        if(path.startsWith('/images/')){const sig=fs.readFileSync(fullPath).subarray(0,12);if(sig.toString('ascii',0,4)==='RIFF'&&sig.toString('ascii',8,12)==='WEBP')mime='image/webp';}
         res.writeHead(200, { 'Content-Type': mime });
         return fs.createReadStream(fullPath).pipe(res);
       }
@@ -475,7 +468,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { ok: false, message: 'Không tìm thấy API endpoint' });
   } catch (err) {
     if (err && err.message === 'PAYLOAD_TOO_LARGE') {
-      return sendJson(res, 413, { ok: false, message: 'Dữ liệu gửi lên vượt quá giới hạn 1MB' });
+      return sendJson(res, 413, { ok: false, message: 'Dữ liệu gửi lên vượt quá giới hạn 2MB' });
     }
     return sendJson(res, 500, { ok: false, message: 'Lỗi server hoặc JSON không hợp lệ' });
   }
