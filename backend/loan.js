@@ -93,7 +93,11 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
     state.activeLocks.delete(lockKey);
   }
 }
-
+function isValidDateInput(dateInput) {
+  if (!dateInput) return false;
+  const d = new Date(dateInput);
+  return Number.isFinite(d.getTime());
+}
 function xacNhanTraSach({ state, requestId, MaPhieu, MaSach, NgayTraThucTe, TinhTrangTra = 'BinhThuong' }) {
   if (requestId && state.processedRequests.has(requestId)) {
     return state.processedRequests.get(requestId);
