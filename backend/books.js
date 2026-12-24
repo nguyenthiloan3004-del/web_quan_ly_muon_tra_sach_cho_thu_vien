@@ -12,6 +12,7 @@ function searchBooks(keyword) {
   const q = (keyword || '').trim().toLowerCase();
   if (!q) return books;
   return books.filter(b =>
+    b.isbn.toLowerCase().includes(q) ||
     b.title.toLowerCase().includes(q) ||
     b.author.toLowerCase().includes(q) ||
     b.category.toLowerCase().includes(q)
@@ -45,17 +46,20 @@ function updateBook(id, data) {
   if (!Number.isInteger(total) || total < 0) {
     return { ok: false, msg: 'Số lượng không hợp lệ' };
   }
+  const borrowed = book.total - book.available;
+  if (total < borrowed) {
+    return { ok: false, msg: 'Số lượng không được nhỏ hơn số sách đang mượn' };
+  }
   const isbn = (data.isbn || book.isbn).trim();
   if (books.some(b => b.id !== book.id && b.isbn === isbn)) {
     return { ok: false, msg: 'Trùng mã ISBN' };
   }
-  const borrowed = book.total - book.available;
   book.isbn = isbn;
   book.title = (data.title || book.title).trim();
   book.author = (data.author || book.author).trim();
   book.category = (data.category || book.category).trim();
   book.total = total;
-  book.available = Math.max(0, total - borrowed);
+  book.available = total - borrowed;
 
   return { ok: true, msg: 'Cập nhật thành công', book };
 }
@@ -70,4 +74,5 @@ function deleteBook(id) {
   books.splice(index, 1);
   return { ok: true, msg: 'Xóa sách thành công' };
 }
+
 module.exports = { getBooks, searchBooks, addBook, updateBook, deleteBook };
