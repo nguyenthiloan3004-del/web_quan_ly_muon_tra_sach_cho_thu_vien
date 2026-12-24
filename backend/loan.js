@@ -31,6 +31,9 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
     if (docGia.TrangThaiThe !== 'HoatDong') {
       return { ok: false, code: 'BR03', message: 'Thẻ độc giả đang bị khóa (BiKhoa)' };
     }
+    if (!Array.isArray(danhSachMaSach) || danhSachMaSach.length === 0) {
+      return { ok: false, message: 'Vui lòng chọn ít nhất 1 cuốn sách' };
+    }
 
     const ngayMuonMs = toUtcDayMs(NgayMuon);
     const dangMuonChiTiet = state.ChiTietPhieuMuon.filter((ct) => {
@@ -51,21 +54,22 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
     }
 
     const soLuongYeuCau = new Map();
-  for (const maSach of danhSachMaSach) {
-    soLuongYeuCau.set(maSach, (soLuongYeuCau.get(maSach) || 0) + 1);
-  }
+    for (const maSach of danhSachMaSach) {
+      soLuongYeuCau.set(maSach, (soLuongYeuCau.get(maSach) || 0) + 1);
+    }
 
-  const sachCanMuon = [];
-  for (const [maSach, slCan] of soLuongYeuCau.entries()) {
-    const sach = state.Sach.find((s) => s.MaSach === maSach);
-    if (!sach) {
-      return { ok: false, message: `Không tìm thấy sách MaSach=${maSach}` };
+    const sachCanMuon = [];
+    for (const [maSach, slCan] of soLuongYeuCau.entries()) {
+      const sach = state.Sach.find((s) => s.MaSach === maSach);
+      if (!sach) {
+        return { ok: false, message: `Không tìm thấy sách MaSach=${maSach}` };
+      }
+      if (sach.SoLuongTon < slCan) {
+        return { ok: false, code: 'BR05', message: `Sách ${sach.TenSach} không đủ tồn kho (còn ${sach.SoLuongTon})` };
+      }
+      for (let i = 0; i < slCan; i++) sachCanMuon.push(sach);
     }
-    if (sach.SoLuongTon < slCan) {
-      return { ok: false, code: 'BR05', message: `Sách ${sach.TenSach} không đủ tồn kho (còn ${sach.SoLuongTon})` };
-    }
-    for (let i = 0; i < slCan; i++) sachCanMuon.push(sach);
-  }
+
     const MaPhieu = state.PhieuMuon.length + 1;
     const HanTraMs = ngayMuonMs + LOAN_DAYS * MS_PER_DAY;
 
@@ -85,6 +89,7 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
         MaSach: sach.MaSach,
         NgayTraThucTe: null,
         TienPhat: 0,
+        PhatTichLuy: 0,
         TinhTrangTra: null,
       });
     }
@@ -96,11 +101,13 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
     state.activeLocks.delete(lockKey);
   }
 }
+
 function isValidDateInput(dateInput) {
   if (!dateInput) return false;
   const d = new Date(dateInput);
   return Number.isFinite(d.getTime());
 }
+
 function xacNhanTraSach({ state, requestId, MaPhieu, MaSach, NgayTraThucTe, TinhTrangTra = 'BinhThuong' }) {
   if (requestId && state.processedRequests.has(requestId)) {
     return state.processedRequests.get(requestId);
@@ -125,10 +132,13 @@ function xacNhanTraSach({ state, requestId, MaPhieu, MaSach, NgayTraThucTe, Tinh
   const hanTraMs = toUtcDayMs(phieu.HanTra);
 
   const soNgayTre = Math.max(0, Math.round((ngayTraMs - hanTraMs) / MS_PER_DAY));
-  const TienPhat = soNgayTre * FINE_PER_DAY;
+  const phatKyNay = soNgayTre * FINE_PER_DAY;
+  const phatTichLuy = chiTiet.PhatTichLuy || 0;
+  const TienPhat = phatKyNay + phatTichLuy;
 
   chiTiet.NgayTraThucTe = formatDateUtc(ngayTraMs);
   chiTiet.TienPhat = TienPhat;
+  chiTiet.PhatTichLuy = 0;
   chiTiet.TinhTrangTra = TinhTrangTra;
   if (sach) sach.SoLuongTon += 1;
 
