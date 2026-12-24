@@ -46,12 +46,12 @@ BEGIN TRY
         (2, 2, NULL, 0, NULL),
         (2, 3, NULL, 0, NULL),
         (2, 4, NULL, 0, NULL),
-        (2, 8, NULL, 0, NULL),
         (3, 5, NULL, 0, NULL),
         (4, 6, '2026-12-04', 0, N'Nguyên vẹn');
 
-   UPDATE s
+    UPDATE s
     SET SoLuongTon = CASE
+        WHEN s.MaSach = 7 THEN 0
         WHEN s.SoLuongTong - ISNULL(dang_muon.SL, 0) < 0 THEN 0
         ELSE s.SoLuongTong - ISNULL(dang_muon.SL, 0)
     END
