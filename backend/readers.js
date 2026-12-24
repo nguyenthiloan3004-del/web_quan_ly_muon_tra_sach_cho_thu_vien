@@ -1,9 +1,10 @@
-let readers = [
-  { id: 1, studentCode: 'A40001', name: 'Nguyễn Văn An', phone: '0901000001', status: 'HoatDong' },
-  { id: 2, studentCode: 'A40005', name: 'Đỗ Quỳnh Em', phone: '0901000005', status: 'BiKhoa' }
-];
-let nextId = 3;
+const seed=require('./seed');
+let readers=seed.docGia.map((d,i)=>({id:i+1,studentCode:d.ma,name:d.ten,phone:d.sdt,email:d.email,expiryDate:d.hanThe,status:d.khoa?'BiKhoa':'HoatDong'}));
+let nextId=readers.length+1;
 
+function ngayHetHanMoi(){const d=new Date();d.setDate(d.getDate()+365);return d.toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});}
+function hopLeEmail(email){return /^[^ @]+@[^ @]+[.][^ @]+$/.test(email);}
+function maDocGiaMoi(){return 'DG'+String(Math.max(0,...readers.map(r=>/^DG\d+$/.test(r.studentCode)?Number(r.studentCode.slice(2)):0))+1).padStart(3,'0');}
 function hopLeSdt(phone) {
   return phone === '' || /^0[0-9]{9}$/.test(phone);
 }
@@ -13,19 +14,21 @@ function getReaders() {
 }
 
 function addReader(data) {
-  const studentCode = (data.studentCode || '').trim();
+  const studentCode = (data.studentCode || maDocGiaMoi()).trim();
   const name = (data.name || '').trim();
   const phone = (data.phone || '').trim();
+  const email=String(data.email||'').trim();
   if (!studentCode || !name) {
     return { ok: false, msg: 'Thiếu mã SV hoặc họ tên' };
   }
   if (!hopLeSdt(phone)) {
     return { ok: false, msg: 'Số điện thoại không hợp lệ' };
   }
+  if(!hopLeEmail(email))return {ok:false,msg:'Email không hợp lệ'};
   if (readers.some(r => r.studentCode === studentCode)) {
     return { ok: false, msg: 'Mã SV đã tồn tại' };
   }
-  const reader = { id: nextId++, studentCode, name, phone, status: 'HoatDong' };
+  const reader = { id: nextId++, studentCode, name, phone, email, expiryDate:ngayHetHanMoi(), status: 'HoatDong' };
   readers.push(reader);
   return { ok: true, msg: 'Thêm độc giả thành công', reader };
 }
@@ -37,8 +40,12 @@ function updateReader(id, data) {
   if (!hopLeSdt(phone)) {
     return { ok: false, msg: 'Số điện thoại không hợp lệ' };
   }
-  reader.name = (data.name || reader.name).trim();
-  reader.phone = phone;
+  const email=data.email===undefined?reader.email:String(data.email).trim();
+  const name=String(data.name??reader.name).trim();
+  if(!name||!hopLeEmail(email))return {ok:false,msg:'Họ tên hoặc email không hợp lệ'};
+  reader.name=name;
+  reader.phone=phone;
+  reader.email=email;
   return { ok: true, msg: 'Cập nhật thành công', reader };
 }
 
@@ -56,4 +63,4 @@ function setCardStatus(id, status) {
   };
 }
 
-module.exports = { getReaders, addReader, updateReader, setCardStatus };
+module.exports = { maDocGiaMoi, getReaders, addReader, updateReader, setCardStatus };
