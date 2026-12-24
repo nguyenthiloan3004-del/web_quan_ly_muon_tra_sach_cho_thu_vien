@@ -50,19 +50,22 @@ function lapPhieuMuon({ state, requestId, MaDG, danhSachMaSach, NgayMuon = '2026
       return { ok: false, code: 'BR01', message: 'Vượt giới hạn mượn tối đa 5 cuốn' };
     }
 
-    const sachCanMuon = [];
-    for (const maSach of danhSachMaSach) {
-      const sach = state.Sach.find((s) => s.MaSach === maSach);
-      if (!sach) {
-        return { ok: false, message: `Không tìm thấy sách MaSach=${maSach}` };
-      }
-      if (sach.SoLuongTon <= 0) {
-        return { ok: false, code: 'BR05', message: `Sách ${sach.TenSach} đã hết tồn kho` };
-      }
-      sachCanMuon.push(sach);
-    }
+    const soLuongYeuCau = new Map();
+  for (const maSach of danhSachMaSach) {
+    soLuongYeuCau.set(maSach, (soLuongYeuCau.get(maSach) || 0) + 1);
+  }
 
-    // Transaction mô phỏng: chỉ ghi nhận sau khi mọi điều kiện đều đạt
+  const sachCanMuon = [];
+  for (const [maSach, slCan] of soLuongYeuCau.entries()) {
+    const sach = state.Sach.find((s) => s.MaSach === maSach);
+    if (!sach) {
+      return { ok: false, message: `Không tìm thấy sách MaSach=${maSach}` };
+    }
+    if (sach.SoLuongTon < slCan) {
+      return { ok: false, code: 'BR05', message: `Sách ${sach.TenSach} không đủ tồn kho (còn ${sach.SoLuongTon})` };
+    }
+    for (let i = 0; i < slCan; i++) sachCanMuon.push(sach);
+  }
     const MaPhieu = state.PhieuMuon.length + 1;
     const HanTraMs = ngayMuonMs + LOAN_DAYS * MS_PER_DAY;
 
