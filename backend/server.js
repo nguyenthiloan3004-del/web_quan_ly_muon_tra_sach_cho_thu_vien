@@ -11,8 +11,8 @@ const { lapPhieuMuon, xacNhanTraSach } = require('./loan');
 const PORT = 3000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const FINE_PER_DAY = 5000;
+const MAX_BODY_BYTES = 1024 * 1024;
 
-// Tài khoản mẫu cho đăng nhập / đăng ký
 const users = [
   {
     email: 'thuthu@tlu.edu.vn',
@@ -34,10 +34,8 @@ const users = [
   }
 ];
 
-// Đăng ký mượn tạm theo mã độc giả (VD: { A40001: ['978-0132350884'] })
 const reservations = {};
 
-// State dùng chung cho loan.js
 const loanState = {
   DocGia: [
     { MaDG: 1, HoTen: 'Nguyễn Văn An', TrangThaiThe: 'HoatDong' },
@@ -81,6 +79,13 @@ function syncLoanState() {
     } else {
       loanState.Sach.push({ MaSach: b.id, TenSach: b.title, SoLuongTon: b.available });
     }
+  }
+}
+
+function removeBookFromLoanState(bookId) {
+  const idx = loanState.Sach.findIndex(s => s.MaSach === Number(bookId));
+  if (idx !== -1) {
+    loanState.Sach.splice(idx, 1);
   }
 }
 
@@ -143,8 +148,19 @@ function sendJson(res, statusCode, payload) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
-    req.on('data', chunk => { raw += chunk; });
+    let tooLarge = false;
+
+    req.on('data', chunk => {
+      if (tooLarge) return;
+      raw += chunk;
+      if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+        tooLarge = true;
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+      }
+    });
+
     req.on('end', () => {
+      if (tooLarge) return;
       if (!raw) return resolve({});
       try {
         resolve(JSON.parse(raw));
@@ -179,7 +195,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 1. ĐĂNG NHẬP & ĐĂNG KÝ
     if (req.method === 'POST' && path === '/api/login') {
       const body = await readBody(req);
       const inputEmail = (body.email || '').trim().toLowerCase();
@@ -240,7 +255,6 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 2. SÁCH
     if (req.method === 'GET' && path === '/api/books') {
       const q = parsedUrl.searchParams.get('q');
       const data = q ? searchBooks(q) : getBooks();
@@ -263,11 +277,13 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'DELETE') {
         const result = deleteBook(id);
+        if (result.ok) {
+          removeBookFromLoanState(id);
+        }
         return sendJson(res, result.ok ? 200 : 400, result);
       }
     }
 
-    // 3. ĐỘC GIẢ
     if (req.method === 'GET' && path === '/api/readers') {
       return sendJson(res, 200, getReaders());
     }
@@ -294,13 +310,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, result.ok ? 200 : 400, result);
     }
 
-    // 4. ĐĂNG KÝ MƯỢN TẠM
     if (req.method === 'POST' && path === '/api/reservations') {
       const body = await readBody(req);
       const maDG = String(body.maDG || '').trim();
       const isbn = String(body.isbn || '').trim();
       if (!maDG || !isbn) {
         return sendJson(res, 400, { ok: false, message: 'Thiếu mã độc giả hoặc ISBN' });
+      }
+      const bookExists = getBooks().some(b => b.isbn === isbn);
+      if (!bookExists) {
+        return sendJson(res, 404, { ok: false, message: 'Không tìm thấy sách theo ISBN' });
       }
       if (!reservations[maDG]) reservations[maDG] = [];
       if (reservations[maDG].includes(isbn)) {
@@ -322,7 +341,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, reservations });
     }
 
-    // 5. MƯỢN / TRẢ / GIA HẠN SÁCH
     if (req.method === 'GET' && path === '/api/loans') {
       return sendJson(res, 200, buildLoansPayload());
     }
@@ -376,6 +394,9 @@ const server = http.createServer(async (req, res) => {
       if (!phieu) {
         return sendJson(res, 404, { ok: false, message: 'Không tìm thấy phiếu mượn' });
       }
+      if (phieu.TrangThai === 'DaTra') {
+        return sendJson(res, 400, { ok: false, message: 'Phiếu đã trả, không thể gia hạn' });
+      }
       if (!Number.isInteger(soNgay) || soNgay < 1) {
         return sendJson(res, 400, { ok: false, message: 'Số ngày gia hạn phải là số nguyên dương' });
       }
@@ -414,7 +435,8 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, { ok: true, hanTra: hanMoi, phieu });
     }
-if (req.method === 'GET' && !path.startsWith('/api/')) {
+
+    if (req.method === 'GET' && !path.startsWith('/api/')) {
       const fileMap = {
         '/': 'index.html',
         '/index.html': 'index.html',
@@ -452,6 +474,9 @@ if (req.method === 'GET' && !path.startsWith('/api/')) {
     }
     return sendJson(res, 404, { ok: false, message: 'Không tìm thấy API endpoint' });
   } catch (err) {
+    if (err && err.message === 'PAYLOAD_TOO_LARGE') {
+      return sendJson(res, 413, { ok: false, message: 'Dữ liệu gửi lên vượt quá giới hạn 1MB' });
+    }
     return sendJson(res, 500, { ok: false, message: 'Lỗi server hoặc JSON không hợp lệ' });
   }
 });
