@@ -182,7 +182,8 @@
           <h3>Quy Tắc Mượn Sách &amp; Chặn Giao Dịch (BR01, BR03, BR05)</h3>
           <p><strong>Chặn sách &gt; 5 cuốn (BR01)</strong><br>Mượn tối đa 5 cuốn.</p>
           <p><strong>Kiểm tra trạng thái thẻ (BR03)</strong><br>Thẻ phải đang hoạt động.</p>
-          <p><strong>Kiểm tra số lượng sách (BR05)</strong><br>Sách phải còn trên giá.</p><div id="mLoi"></div>
+          <p><strong>Kiểm tra phiếu quá hạn (BR03)</strong><br>Không được mượn thêm khi còn phiếu quá hạn chưa trả hoặc chưa gia hạn.</p>
+          <p><strong>Kiểm tra số lượng sách (BR05)</strong><br>Sách phải còn trên giá.</p><div id="mLoi" class="chu-do" role="alert" aria-live="assertive"></div>
         </div>
       </div>
     </section>
@@ -229,7 +230,7 @@
       </div>
       <div class="khung cuon">
         <h3>Lịch sử chi tiết mượn trả</h3><table>
-          <thead><tr><th>Mã phiếu</th><th>Độc giả</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả</th><th>Sách mượn</th><th>Tiền phạt</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Mã phiếu</th><th>Độc giả</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả thực tế</th><th>Sách mượn</th><th>Tiền phạt</th><th>Trạng thái</th></tr></thead>
           <tbody id="bangLichSu"></tbody>
         </table>
       </div>
